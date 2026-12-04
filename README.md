@@ -3,7 +3,7 @@
 App estático (HTML + CSS + JS) para rodar no GitHub Pages.
 
 - `/` → página de votação (aberta pelo QR code)
-- `/admin-registrar-cantores/` → admin: cadastra cantores, abre a votação de 60s e mostra o QR code
+- `/admin-registrar-cantores/` → admin: cadastra cantores, abre/fecha a votação e mostra o QR code
 
 ## Como funciona
 
@@ -15,10 +15,11 @@ no `localStorage` dele e conversa com os celulares através de um broker MQTT p�
 1. Abra o admin no notebook/tablet que ficará ligado durante o evento.
 2. Cadastre os cantores.
 3. Projete/imprima o QR code. O QR code é sempre o mesmo para esse navegador.
-4. Quando alguém terminar de cantar, clique em **🎤 Receber nota** ao lado do nome.
-5. Todos os celulares mostram o cantor na hora, com 60 segundos para votar de 0 a 100.
-6. Cada celular vota uma vez por cantor; depois de encerrada, a votação do cantor não pode ser reaberta.
-7. O ranking (média das notas) é atualizado ao vivo no admin e nos celulares.
+4. Quando alguém começar a cantar, clique em **🎤 Receber nota** ao lado do nome.
+5. Todos os celulares mostram o cantor na hora e podem votar de 0 a 100 enquanto ele canta.
+6. Quando a música acabar, clique em **⏹ Parar de receber notas**.
+7. Cada celular vota uma vez por cantor; depois de encerrada, a votação do cantor não pode ser reaberta.
+8. O ranking (média das notas) é atualizado ao vivo no admin e nos celulares.
 
 ## Publicar no GitHub Pages
 

@@ -42,7 +42,6 @@ function parseMsg(buf) {
 
 const VALID_ID = /^[a-z0-9]{8,40}$/i;
 
-const VOTE_SECONDS = 60;
 
 function uid(n = 12) {
   const abc = 'abcdefghijkmnpqrstuvwxyz23456789';

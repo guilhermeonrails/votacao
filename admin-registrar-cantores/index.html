@@ -34,16 +34,16 @@
           <div id="now-idle">
             <p class="label">Votação</p>
             <h2 class="muted" style="margin-top:8px">Nenhuma votação aberta</h2>
-            <p class="muted">Clique em <b>Receber nota</b> ao lado do cantor que acabou de cantar.</p>
+            <p class="muted">Quando o cantor começar, clique em <b>Receber nota</b> ao lado do nome dele.</p>
           </div>
           <div id="now-active" class="hidden">
-            <p class="label">Recebendo notas para</p>
+            <p class="label"><span class="rec-dot"></span>Recebendo notas para</p>
             <h2 id="now-name" class="singer-name"></h2>
-            <div id="now-timer" class="big-timer">60</div>
             <div class="stats">
               <div><b id="now-count">0</b>votos</div>
               <div><b id="now-avg">–</b>média</div>
             </div>
+            <button id="stop" class="btn danger big" style="margin-top:16px">⏹ Parar de receber notas</button>
           </div>
         </section>
 

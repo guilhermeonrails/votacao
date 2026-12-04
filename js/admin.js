@@ -2,9 +2,9 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const KEY = 'karaoke-admin-v1';
-  const GRACE_MS = 1500; // tolerância para votos enviados no último segundo
+  const GRACE_MS = 1500; // tolerância para votos que já estavam a caminho quando o admin parou
 
-  // state = { roomId, singers: [{id, name, status}], votes: {singerId: {voterId: score}}, current: {singerId, endsAt} | null }
+  // state = { roomId, singers: [{id, name, status}], votes: {singerId: {voterId: score}}, current: {singerId, startedAt} | null }
   const state = loadJSON(KEY, null) || { roomId: 'karaoke-' + uid(10), singers: [], votes: {}, current: null };
   const save = () => saveJSON(KEY, state);
   save();
@@ -33,15 +33,17 @@
     if (!s || s.status !== 'pending' || state.current) return;
     s.status = 'voting';
     state.votes[id] = state.votes[id] || {};
-    state.current = { singerId: id, endsAt: Date.now() + VOTE_SECONDS * 1000 };
+    state.current = { singerId: id, startedAt: Date.now() };
     save();
     changed();
   }
 
+  let lastClosed = null; // { singerId, at } — só para a tolerância de votos atrasados
   function finishVoting() {
     if (!state.current) return;
     const s = findSinger(state.current.singerId);
     if (s) s.status = 'done';
+    lastClosed = { singerId: state.current.singerId, at: Date.now() };
     state.current = null;
     save();
     changed();
@@ -58,7 +60,9 @@
     if (!Number.isInteger(score) || score < 0 || score > 100) return answer(false, 'invalid');
     const prev = state.votes[msg.singerId]?.[voterId];
     if (prev != null) return answer(false, 'already', prev);
-    if (!cur || cur.singerId !== msg.singerId || Date.now() > cur.endsAt + GRACE_MS) return answer(false, 'closed');
+    const open = cur && cur.singerId === msg.singerId;
+    const justClosed = lastClosed && lastClosed.singerId === msg.singerId && Date.now() - lastClosed.at < GRACE_MS;
+    if (!open && !justClosed) return answer(false, 'closed');
 
     state.votes[msg.singerId][voterId] = score;
     save();
@@ -72,7 +76,7 @@
     const s = cur && findSinger(cur.singerId);
     return {
       singers: publicSingers(),
-      current: cur && s ? { singerId: s.id, name: s.name, endsIn: Math.max(0, cur.endsAt - Date.now()) } : null,
+      current: cur && s ? { singerId: s.id, name: s.name } : null,
     };
   }
 
@@ -125,9 +129,6 @@
       updateDevices();
     }
   });
-
-  // Durante a votação, republica o estado a cada 2s para manter o timer dos celulares sincronizado.
-  setInterval(() => { if (state.current) broadcast(); }, 2000);
 
   // ---------- UI ----------
   function changed() {
@@ -182,19 +183,14 @@
     $('now-name').textContent = s ? s.name : '';
     $('now-count').textContent = st.count;
     $('now-avg').textContent = st.count ? fmtScore(st.avg) : '–';
-    tick();
   }
 
-  function tick() {
-    const cur = state.current;
-    if (!cur) return;
-    const left = Math.max(0, Math.ceil((cur.endsAt - Date.now()) / 1000));
-    const t = $('now-timer');
-    t.textContent = left;
-    t.classList.toggle('ending', left <= 10);
-    if (Date.now() > cur.endsAt + GRACE_MS) finishVoting();
-  }
-  setInterval(tick, 250);
+  $('stop').addEventListener('click', () => {
+    const s = state.current && findSinger(state.current.singerId);
+    if (!s) return;
+    if (!confirm(`Parar de receber notas para ${s.name}?\n\nA votação dele será encerrada e não poderá ser reaberta.`)) return;
+    finishVoting();
+  });
 
   $('add-form').addEventListener('submit', (e) => {
     e.preventDefault();
@@ -241,8 +237,7 @@
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') keepAwake(); });
   keepAwake();
 
-  // Se a página foi recarregada no meio de uma votação, o timer continua de onde parou.
-  tick();
+  // Se a página foi recarregada no meio de uma votação, ela continua aberta.
   changed();
   updateDevices();
 })();

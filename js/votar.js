@@ -23,7 +23,6 @@
   const T = topics(room);
 
   let currentId = null;
-  let localEnd = 0;
   let sending = false;
   let gotState = false;
 
@@ -71,8 +70,6 @@
     }
 
     const cur = s.current;
-    localEnd = Date.now() + cur.endsIn; // tempo relativo: imune a relógio errado no celular
-
     if (currentId !== cur.singerId) {
       currentId = cur.singerId;
       sending = false;
@@ -112,36 +109,20 @@
   }
 
   // ---------- UI de votação ----------
-  function remaining() {
-    return Math.max(0, Math.ceil((localEnd - Date.now()) / 1000));
-  }
-
   function renderVotingPanel() {
     if (!currentId) return;
     const mine = myVotes[currentId];
-    const left = remaining();
     const show = (id, on) => $(id).classList.toggle('hidden', !on);
 
     if (mine != null) {
       $('my-score').textContent = mine;
-      show('vote-form', false); show('vote-done', true); show('vote-closed', false);
-    } else if (left <= 0) {
-      show('vote-form', false); show('vote-done', false); show('vote-closed', true);
+      show('vote-form', false); show('vote-done', true);
     } else {
-      show('vote-form', true); show('vote-done', false); show('vote-closed', false);
+      show('vote-form', true); show('vote-done', false);
       sendBtn.disabled = sending;
       sendBtn.textContent = sending ? 'Enviando…' : 'Confirmar nota';
     }
   }
-
-  setInterval(() => {
-    if (!currentId) return;
-    const left = remaining();
-    const t = $('timer');
-    t.textContent = left > 0 ? `⏱ ${left}s` : '⏱ Encerrada';
-    t.classList.toggle('ending', left > 0 && left <= 10);
-    renderVotingPanel();
-  }, 250);
 
   function setScore(v) {
     const n = Math.max(0, Math.min(100, Math.round(v)));

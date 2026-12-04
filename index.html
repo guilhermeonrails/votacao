@@ -27,9 +27,8 @@
       </div>
 
       <div id="voting" class="hidden">
-        <p class="label">Vote agora em</p>
+        <p class="label"><span class="rec-dot"></span>Cantando agora · votação aberta</p>
         <h2 id="singer-name" class="singer-name"></h2>
-        <div id="timer" class="timer">⏱ 60s</div>
 
         <div id="vote-form">
           <div id="score-value" class="score-display">50</div>
@@ -41,16 +40,12 @@
             <button class="btn" data-step="10">+10</button>
           </div>
           <button id="send" class="btn primary big">Confirmar nota</button>
-          <p class="hint">A nota é única e não pode ser alterada depois.</p>
+          <p class="hint">Vote enquanto a pessoa canta. A nota é única e não pode ser alterada depois.</p>
         </div>
 
         <div id="vote-done" class="done-box hidden">
           <p class="muted" style="margin:0">✓ Voto registrado! Sua nota:</p>
           <strong id="my-score"></strong>
-        </div>
-
-        <div id="vote-closed" class="closed-box hidden">
-          ⏰ Tempo esgotado — você não votou neste cantor.
         </div>
       </div>
     </section>

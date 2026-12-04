@@ -85,11 +85,11 @@ input[type="text"]:focus { border-color: var(--purple); }
 .label { margin: 0; color: var(--muted); text-transform: uppercase; font-size: .75rem; letter-spacing: 1.5px; }
 .singer-name { margin: 4px 0 12px; font-size: 2rem; line-height: 1.1; word-break: break-word; }
 
-.timer {
-  font-size: 1.1rem; color: var(--cyan); font-weight: 700; margin-bottom: 8px;
-  font-variant-numeric: tabular-nums;
+.rec-dot {
+  display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px;
+  background: var(--red); box-shadow: 0 0 8px var(--red); vertical-align: 1px;
+  animation: pulse 1.2s infinite;
 }
-.timer.ending { color: var(--red); animation: pulse 1s infinite; }
 @keyframes pulse { 50% { opacity: .5; } }
 
 .score-display {
@@ -120,10 +120,6 @@ input[type="range"]::-moz-range-thumb {
   background: rgba(52, 211, 153, .1); border: 1px solid rgba(52, 211, 153, .4);
 }
 .done-box strong { font-size: 2.5rem; display: block; color: var(--green); }
-.closed-box {
-  text-align: center; padding: 16px; border-radius: 12px;
-  background: rgba(248, 113, 113, .1); border: 1px solid rgba(248, 113, 113, .4);
-}
 
 .waiting { text-align: center; padding: 20px 0; }
 .waiting .mic { font-size: 3rem; animation: float 2s ease-in-out infinite; }
@@ -175,10 +171,6 @@ input[type="range"]::-moz-range-thumb {
 .badge.voting { background: var(--pink); color: #fff; }
 
 .now-box { text-align: center; }
-.now-box .big-timer {
-  font-size: 4.5rem; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--cyan); line-height: 1;
-}
-.now-box .big-timer.ending { color: var(--red); }
 .stats { display: flex; justify-content: center; gap: 24px; margin-top: 10px; color: var(--muted); }
 .stats b { display: block; font-size: 1.6rem; color: var(--text); }
 
