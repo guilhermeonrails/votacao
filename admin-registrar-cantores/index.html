@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#0d0a1a">
+  <title>Karaokê — Admin</title>
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+  <header class="top">
+    <h1>🎤 Karaokê · Admin</h1>
+    <span id="status" class="pill">Iniciando…</span>
+  </header>
+
+  <main>
+    <div class="admin-grid">
+      <!-- Coluna esquerda: QR code -->
+      <section class="card center">
+        <h2>📱 QR code para votar</h2>
+        <div id="qr" class="qr-box"></div>
+        <p class="muted" id="devices">0 celulares conectados</p>
+        <div class="link-row">
+          <input id="vote-link" type="text" readonly>
+          <button id="copy" class="btn small">Copiar</button>
+        </div>
+        <p class="hint">Deixe esta página aberta durante todo o evento — ela é o “servidor” da votação.</p>
+      </section>
+
+      <!-- Coluna direita -->
+      <div style="display:grid;gap:16px;align-content:start">
+        <section id="now" class="card now-box">
+          <div id="now-idle">
+            <p class="label">Votação</p>
+            <h2 class="muted" style="margin-top:8px">Nenhuma votação aberta</h2>
+            <p class="muted">Clique em <b>Receber nota</b> ao lado do cantor que acabou de cantar.</p>
+          </div>
+          <div id="now-active" class="hidden">
+            <p class="label">Recebendo notas para</p>
+            <h2 id="now-name" class="singer-name"></h2>
+            <div id="now-timer" class="big-timer">60</div>
+            <div class="stats">
+              <div><b id="now-count">0</b>votos</div>
+              <div><b id="now-avg">–</b>média</div>
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>🎶 Cantores</h2>
+          <form id="add-form" class="add-form">
+            <input id="new-name" type="text" placeholder="Nome do cantor" maxlength="40" autocomplete="off" required>
+            <button class="btn primary" type="submit">Adicionar</button>
+          </form>
+          <ul id="singers" class="singer-list"></ul>
+        </section>
+
+        <section class="card">
+          <h2>🏆 Ranking</h2>
+          <div id="ranking"></div>
+        </section>
+
+        <section class="card danger-zone">
+          <h2>⚠️ Nova sessão</h2>
+          <p class="muted">Apaga todos os cantores e notas. O QR code continua o mesmo.</p>
+          <button id="reset" class="btn danger">Apagar tudo e começar de novo</button>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="../js/common.js"></script>
+  <script src="../js/admin.js"></script>
+</body>
+</html>
