@@ -1,8 +1,46 @@
 // Código compartilhado entre a página de votação e o admin.
 
-// PeerJS usa o servidor público gratuito (0.peerjs.com) só para "apresentar"
-// os aparelhos; depois os dados vão direto entre o celular e o admin (WebRTC).
-const PEER_OPTS = { debug: 1 };
+// Comunicação em tempo real via broker MQTT público (WebSocket seguro, sem cadastro).
+// O admin é a "autoridade": guarda tudo no localStorage e publica o estado;
+// os celulares recebem o estado e enviam votos pelo broker.
+const MQTT_URL = 'wss://broker.emqx.io:8084/mqtt';
+const TOPIC_ROOT = 'karaoke-votacao-v2';
+
+function topics(room) {
+  const b = `${TOPIC_ROOT}/${room}/`;
+  return {
+    state: b + 'state', // admin -> todos (mensagem retida)
+    vote: b + 'vote', // celular -> admin
+    hello: b + 'hello', // celular -> admin (presença)
+    ack: (voterId) => b + 'ack/' + voterId, // admin -> um celular
+  };
+}
+
+function connectMqtt(onStatus) {
+  const client = mqtt.connect(MQTT_URL, {
+    clientId: 'k_' + uid(14),
+    keepalive: 30,
+    reconnectPeriod: 2000,
+    connectTimeout: 10000,
+    clean: true,
+  });
+  client.on('connect', () => onStatus('online'));
+  client.on('reconnect', () => onStatus('connecting'));
+  client.on('offline', () => onStatus('offline'));
+  client.on('error', (e) => console.warn('mqtt', e));
+  return client;
+}
+
+function parseMsg(buf) {
+  try {
+    const m = JSON.parse(buf.toString());
+    return m && typeof m === 'object' ? m : null;
+  } catch {
+    return null;
+  }
+}
+
+const VALID_ID = /^[a-z0-9]{8,40}$/i;
 
 const VOTE_SECONDS = 60;
 

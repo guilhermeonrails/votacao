@@ -1,4 +1,4 @@
-// Admin: guarda tudo no localStorage e atende os celulares via PeerJS.
+// Admin: guarda tudo no localStorage e atende os celulares via MQTT.
 (() => {
   const $ = (id) => document.getElementById(id);
   const KEY = 'karaoke-admin-v1';
@@ -10,8 +10,7 @@
   save();
 
   const statusPill = $('status');
-  const conns = new Set();
-  let peer = null;
+  const T = topics(state.roomId);
 
   // ---------- Dados ----------
   function stats(singerId) {
@@ -48,97 +47,87 @@
     changed();
   }
 
-  function handleVote(conn, msg) {
-    const reply = (ok, reason, score) =>
-      conn.send({ type: 'voteResult', ok, reason, singerId: msg.singerId, score });
+  function handleVote(msg) {
+    const voterId = msg.voterId;
+    const answer = (ok, reason, score) =>
+      reply(voterId, { type: 'voteResult', ok, reason, singerId: msg.singerId, score });
 
-    const voterId = String(msg.voterId || '').slice(0, 40);
     const score = Number(msg.score);
     const cur = state.current;
 
-    if (!voterId || !Number.isInteger(score) || score < 0 || score > 100) return reply(false, 'invalid');
+    if (!Number.isInteger(score) || score < 0 || score > 100) return answer(false, 'invalid');
     const prev = state.votes[msg.singerId]?.[voterId];
-    if (prev != null) return reply(false, 'already', prev);
-    if (!cur || cur.singerId !== msg.singerId || Date.now() > cur.endsAt + GRACE_MS) return reply(false, 'closed');
+    if (prev != null) return answer(false, 'already', prev);
+    if (!cur || cur.singerId !== msg.singerId || Date.now() > cur.endsAt + GRACE_MS) return answer(false, 'closed');
 
     state.votes[msg.singerId][voterId] = score;
     save();
-    reply(true, null, score);
+    answer(true, null, score);
     changed();
   }
 
-  // ---------- Rede ----------
-  function stateFor(conn) {
+  // ---------- Rede (MQTT) ----------
+  function publicState() {
     const cur = state.current;
     const s = cur && findSinger(cur.singerId);
     return {
-      type: 'state',
       singers: publicSingers(),
       current: cur && s ? { singerId: s.id, name: s.name, endsIn: Math.max(0, cur.endsAt - Date.now()) } : null,
-      youVoted: cur && conn.voterId ? state.votes[cur.singerId]?.[conn.voterId] ?? null : null,
     };
   }
 
+  // Estado publicado como mensagem "retida": quem conecta depois recebe na hora.
+  let lastPublish = 0;
+  let publishTimer = null;
   function broadcast() {
-    for (const c of conns) {
-      if (c.open) {
-        try { c.send(stateFor(c)); } catch (e) { console.warn(e); }
-      }
-    }
+    clearTimeout(publishTimer);
+    const wait = Math.max(0, 300 - (Date.now() - lastPublish)); // agrupa rajadas de votos
+    publishTimer = setTimeout(() => {
+      lastPublish = Date.now();
+      if (client.connected) client.publish(T.state, JSON.stringify(publicState()), { qos: 1, retain: true });
+    }, wait);
   }
 
+  function reply(voterId, msg) {
+    if (client.connected) client.publish(T.ack(voterId), JSON.stringify(msg), { qos: 1 });
+  }
+
+  const presence = new Map(); // voterId -> último sinal
   function updateDevices() {
-    const n = [...conns].filter((c) => c.open).length;
+    const now = Date.now();
+    for (const [id, t] of presence) if (now - t > 50000) presence.delete(id);
+    const n = presence.size;
     $('devices').textContent = `${n} celular${n === 1 ? '' : 'es'} conectado${n === 1 ? '' : 's'}`;
   }
+  setInterval(updateDevices, 5000);
 
-  let idRetries = 0;
-  function startPeer() {
-    setStatus(statusPill, 'Conectando…');
-    peer = new Peer(state.roomId, PEER_OPTS);
+  const client = connectMqtt((st) => {
+    if (st === 'online') setStatus(statusPill, 'Online — recebendo votos', 'ok');
+    else if (st === 'connecting') setStatus(statusPill, 'Conectando…');
+    else setStatus(statusPill, 'Sem internet — tentando…', 'err');
+  });
 
-    peer.on('open', () => {
-      idRetries = 0;
-      setStatus(statusPill, 'Online — recebendo votos', 'ok');
-    });
+  client.on('connect', () => {
+    client.subscribe([T.vote, T.hello], { qos: 1 });
+    broadcast();
+  });
 
-    peer.on('connection', (conn) => {
-      conns.add(conn);
-      conn.on('open', () => { updateDevices(); conn.send(stateFor(conn)); });
-      conn.on('data', (msg) => {
-        if (!msg || typeof msg !== 'object') return;
-        if (msg.type === 'hello') {
-          conn.voterId = String(msg.voterId || '').slice(0, 40);
-          conn.send(stateFor(conn));
-        } else if (msg.type === 'vote') {
-          handleVote(conn, msg);
-        }
-      });
-      const drop = () => { conns.delete(conn); updateDevices(); };
-      conn.on('close', drop);
-      conn.on('error', drop);
-    });
+  client.on('message', (topic, buf) => {
+    const m = parseMsg(buf);
+    if (!m || !VALID_ID.test(String(m.voterId || ''))) return;
+    presence.set(m.voterId, Date.now());
+    if (topic === T.vote) {
+      handleVote(m);
+    } else if (topic === T.hello) {
+      const cur = state.current;
+      const prev = cur && state.votes[cur.singerId]?.[m.voterId];
+      if (prev != null) reply(m.voterId, { type: 'status', singerId: cur.singerId, score: prev });
+      updateDevices();
+    }
+  });
 
-    peer.on('disconnected', () => {
-      setStatus(statusPill, 'Reconectando…', 'err');
-      setTimeout(() => { if (!peer.destroyed) peer.reconnect(); }, 2000);
-    });
-
-    peer.on('error', (err) => {
-      console.warn('peer error', err.type, err);
-      if (err.type === 'unavailable-id') {
-        // Normal logo após recarregar a página: o servidor ainda segura o ID por alguns segundos.
-        idRetries++;
-        setStatus(statusPill, idRetries > 6 ? 'Admin aberto em outra aba/aparelho?' : 'Aguardando sala liberar…', 'err');
-        peer.destroy();
-        setTimeout(startPeer, 5000);
-      } else if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(err.type)) {
-        setStatus(statusPill, 'Sem internet — tentando…', 'err');
-        peer.destroy();
-        setTimeout(startPeer, 4000);
-      }
-    });
-  }
+  // Durante a votação, republica o estado a cada 2s para manter o timer dos celulares sincronizado.
+  setInterval(() => { if (state.current) broadcast(); }, 2000);
 
   // ---------- UI ----------
   function changed() {
@@ -252,11 +241,8 @@
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') keepAwake(); });
   keepAwake();
 
-  window.addEventListener('beforeunload', () => { if (peer) peer.destroy(); });
-
   // Se a página foi recarregada no meio de uma votação, o timer continua de onde parou.
   tick();
   changed();
   updateDevices();
-  startPeer();
 })();

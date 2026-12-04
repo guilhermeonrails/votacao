@@ -9,8 +9,8 @@ App estático (HTML + CSS + JS) para rodar no GitHub Pages.
 
 O GitHub Pages não tem servidor e o `localStorage` só existe dentro de cada aparelho.
 Por isso, **o navegador do admin funciona como servidor**: ele guarda cantores e notas
-no `localStorage` dele, e os celulares se conectam direto nele via WebRTC
-([PeerJS](https://peerjs.com), servidor público gratuito, sem cadastro).
+no `localStorage` dele e conversa com os celulares através de um broker MQTT público
+(`broker.emqx.io`, via WebSocket seguro, gratuito e sem cadastro).
 
 1. Abra o admin no notebook/tablet que ficará ligado durante o evento.
 2. Cadastre os cantores.

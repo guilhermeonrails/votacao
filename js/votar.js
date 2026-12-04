@@ -14,93 +14,53 @@
 
   // Identidade fixa deste aparelho (garante 1 voto por cantor por celular).
   let voterId = localStorage.getItem('karaoke-voter-id');
-  if (!voterId) {
+  if (!voterId || !VALID_ID.test(voterId)) {
     voterId = uid(16);
     localStorage.setItem('karaoke-voter-id', voterId);
   }
   const MY_VOTES_KEY = 'karaoke-my-votes-' + room;
   const myVotes = loadJSON(MY_VOTES_KEY, {});
+  const T = topics(room);
 
-  let peer = null;
-  let conn = null;
-  let retryTimer = null;
   let currentId = null;
   let localEnd = 0;
   let sending = false;
+  let gotState = false;
 
   const scoreInput = $('score');
   const scoreValue = $('score-value');
   const sendBtn = $('send');
 
   // ---------- Conexão ----------
-  function scheduleRetry(delay = 3000) {
-    clearTimeout(retryTimer);
-    retryTimer = setTimeout(connect, delay);
-  }
+  const client = connectMqtt((st) => {
+    if (st === 'online') setStatus(statusPill, gotState ? 'Conectado' : 'Aguardando admin…', gotState ? 'ok' : '');
+    else if (st === 'connecting') setStatus(statusPill, 'Conectando…');
+    else setStatus(statusPill, 'Sem internet — tentando…', 'err');
+  });
 
-  function connect() {
-    clearTimeout(retryTimer);
-    if (conn && conn.open) return;
-    setStatus(statusPill, 'Conectando…');
+  const sayHello = () => {
+    if (client.connected) client.publish(T.hello, JSON.stringify({ voterId }), { qos: 0 });
+  };
 
-    if (!peer || peer.destroyed) {
-      peer = new Peer(PEER_OPTS);
-      peer.on('open', openConn);
-      peer.on('disconnected', () => { if (!peer.destroyed) peer.reconnect(); });
-      peer.on('error', (err) => {
-        console.warn('peer error', err.type, err);
-        if (err.type === 'peer-unavailable') {
-          setStatus(statusPill, 'Admin offline — tentando…', 'err');
-        } else if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(err.type)) {
-          setStatus(statusPill, 'Sem internet — tentando…', 'err');
-          peer.destroy();
-        }
-        scheduleRetry(4000);
-      });
-    } else if (peer.open) {
-      openConn();
-    } else if (peer.disconnected) {
-      peer.reconnect();
-    }
-  }
+  client.on('connect', () => {
+    client.subscribe([T.state, T.ack(voterId)], { qos: 1 });
+    sayHello();
+  });
+  setInterval(sayHello, 20000);
 
-  function openConn() {
-    if (conn) { try { conn.close(); } catch {} }
-    const c = peer.connect(room, { reliable: true });
-    conn = c;
-    const timeout = setTimeout(() => {
-      if (!c.open) { try { c.close(); } catch {} scheduleRetry(1000); }
-    }, 10000);
-
-    c.on('open', () => {
-      clearTimeout(timeout);
-      setStatus(statusPill, 'Conectado', 'ok');
-      c.send({ type: 'hello', voterId });
-    });
-    c.on('data', onData);
-    c.on('close', () => {
-      clearTimeout(timeout);
-      if (conn === c) { setStatus(statusPill, 'Reconectando…', 'err'); scheduleRetry(2000); }
-    });
-    c.on('error', () => {
-      clearTimeout(timeout);
-      if (conn === c) scheduleRetry(2000);
-    });
-  }
-
-  // Celular voltou da tela bloqueada → reconecta se precisar.
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && !(conn && conn.open)) connect();
+  client.on('message', (topic, buf) => {
+    const m = parseMsg(buf);
+    if (!m) return;
+    if (topic === T.state) onState(m);
+    else onAck(m);
   });
 
   // ---------- Mensagens do admin ----------
-  function onData(msg) {
-    if (!msg || typeof msg !== 'object') return;
-    if (msg.type === 'state') onState(msg);
-    if (msg.type === 'voteResult') onVoteResult(msg);
-  }
-
   function onState(s) {
+    if (!gotState) {
+      gotState = true;
+      setStatus(statusPill, 'Conectado', 'ok');
+    }
     renderRanking($('ranking'), s.singers || []);
 
     if (!s.current) {
@@ -111,18 +71,14 @@
     }
 
     const cur = s.current;
-    localEnd = Date.now() + cur.endsIn; // usa tempo relativo: imune a relógio errado no celular
+    localEnd = Date.now() + cur.endsIn; // tempo relativo: imune a relógio errado no celular
 
     if (currentId !== cur.singerId) {
       currentId = cur.singerId;
       sending = false;
       setScore(50);
       $('singer-name').textContent = cur.name;
-    }
-
-    if (s.youVoted != null && myVotes[cur.singerId] == null) {
-      myVotes[cur.singerId] = s.youVoted;
-      saveJSON(MY_VOTES_KEY, myVotes);
+      sayHello(); // o admin responde se este celular já tiver votado
     }
 
     $('waiting').classList.add('hidden');
@@ -130,7 +86,16 @@
     renderVotingPanel();
   }
 
-  function onVoteResult(r) {
+  function onAck(r) {
+    if (r.type === 'status') {
+      if (r.singerId && r.score != null && myVotes[r.singerId] == null) {
+        myVotes[r.singerId] = r.score;
+        saveJSON(MY_VOTES_KEY, myVotes);
+        renderVotingPanel();
+      }
+      return;
+    }
+    if (r.type !== 'voteResult') return;
     sending = false;
     if (r.ok || r.reason === 'already') {
       if (r.score != null) {
@@ -191,20 +156,24 @@
 
   sendBtn.addEventListener('click', () => {
     if (!currentId || sending) return;
-    if (!(conn && conn.open)) {
-      toast('Sem conexão com o admin. Tentando reconectar…');
-      connect();
+    if (!client.connected) {
+      toast('Sem conexão. Aguarde reconectar e tente de novo.');
       return;
     }
     const score = +scoreInput.value;
+    const singerId = currentId;
     const name = $('singer-name').textContent;
     if (!confirm(`Dar nota ${score} para ${name}?\n\nNão será possível alterar depois.`)) return;
     sending = true;
     renderVotingPanel();
-    conn.send({ type: 'vote', voterId, singerId: currentId, score });
-    // Se não houver resposta em 8s, libera o botão para tentar de novo.
-    setTimeout(() => { if (sending) { sending = false; renderVotingPanel(); toast('Sem resposta. Tente de novo.'); } }, 8000);
+    client.publish(T.vote, JSON.stringify({ voterId, singerId, score }), { qos: 1 });
+    // Sem resposta em 8s → libera o botão para tentar de novo (o admin ignora voto duplicado).
+    setTimeout(() => {
+      if (sending && currentId === singerId) {
+        sending = false;
+        renderVotingPanel();
+        toast('Sem resposta do admin. Tente de novo.');
+      }
+    }, 8000);
   });
-
-  connect();
 })();
