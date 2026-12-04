@@ -96,6 +96,11 @@ function renderRanking(box, singers) {
     .filter((s) => s.count > 0)
     .sort((a, b) => b.avg - a.avg || b.count - a.count);
 
+  // Lembra o placar anterior para destacar quem acabou de receber nota.
+  const prev = box._prev || {};
+  const first = !box._prev;
+  box._prev = Object.fromEntries(ranked.map((s) => [s.id, s.count]));
+
   box.replaceChildren();
   if (!ranked.length) {
     box.append(el('p', { class: 'muted center' }, 'Ainda sem notas.'));
@@ -104,8 +109,9 @@ function renderRanking(box, singers) {
   const medals = ['🥇', '🥈', '🥉'];
   const ol = el('ol', { class: 'ranking' });
   ranked.forEach((s, i) => {
+    const bumped = !first && prev[s.id] !== s.count;
     ol.append(
-      el('li', { class: 'rank-item' + (i < 3 ? ` top${i + 1}` : '') },
+      el('li', { class: 'rank-item' + (i < 3 ? ` top${i + 1}` : '') + (bumped ? ' bump' : '') },
         el('span', { class: 'pos' }, medals[i] || `${i + 1}º`),
         el('span', { class: 'name' }, s.name, s.status === 'voting' ? el('span', { class: 'live' }, 'ao vivo') : ''),
         el('span', { class: 'score' }, fmtScore(s.avg)),

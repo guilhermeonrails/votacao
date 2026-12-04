@@ -6,9 +6,9 @@
 
   if (!room) {
     $('no-room').classList.remove('hidden');
-    $('vote-card').classList.add('hidden');
+    $('waiting').classList.add('hidden');
+    $('ranking-card').classList.add('hidden');
     setStatus(statusPill, 'Sem sala', 'err');
-    $('ranking').replaceChildren(el('p', { class: 'muted center' }, 'Abra pelo QR code.'));
     return;
   }
 
@@ -62,24 +62,17 @@
     }
     renderRanking($('ranking'), s.singers || []);
 
-    if (!s.current) {
-      currentId = null;
-      $('waiting').classList.remove('hidden');
-      $('voting').classList.add('hidden');
-      return;
-    }
-
     const cur = s.current;
-    if (currentId !== cur.singerId) {
+    if (!cur) {
+      currentId = null;
+    } else if (currentId !== cur.singerId) {
       currentId = cur.singerId;
       sending = false;
       setScore(50);
       $('singer-name').textContent = cur.name;
+      $('voted-name').textContent = cur.name;
       sayHello(); // o admin responde se este celular já tiver votado
     }
-
-    $('waiting').classList.add('hidden');
-    $('voting').classList.remove('hidden');
     renderVotingPanel();
   }
 
@@ -109,18 +102,38 @@
   }
 
   // ---------- UI de votação ----------
-  function renderVotingPanel() {
-    if (!currentId) return;
-    const mine = myVotes[currentId];
-    const show = (id, on) => $(id).classList.toggle('hidden', !on);
+  // Três estados no topo da página; o ranking fica sempre logo abaixo.
+  let view = 'waiting';
 
-    if (mine != null) {
-      $('my-score').textContent = mine;
-      show('vote-form', false); show('vote-done', true);
-    } else {
-      show('vote-form', true); show('vote-done', false);
+  function renderVotingPanel() {
+    const mine = currentId ? myVotes[currentId] : null;
+    const next = !currentId ? 'waiting' : mine != null ? 'voted' : 'voting';
+
+    if (next === 'voted') $('my-score').textContent = mine;
+    if (next === 'voting') {
       sendBtn.disabled = sending;
       sendBtn.textContent = sending ? 'Enviando…' : 'Confirmar nota';
+    }
+    if (next === view) return;
+
+    const prev = view;
+    view = next;
+    for (const id of ['waiting', 'voting', 'voted']) {
+      const box = $(id);
+      box.classList.toggle('hidden', id !== next);
+      box.classList.remove('enter');
+    }
+    const shown = $(next);
+    void shown.offsetWidth; // reinicia a animação de entrada
+    shown.classList.add('enter');
+
+    if (next === 'voting') {
+      // Novo cantor: leva a pessoa para o card de votação e dá um toque no celular.
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (navigator.vibrate) navigator.vibrate(120);
+    } else if (prev === 'voting') {
+      // Votou (ou a votação acabou): o card encolhe e o ranking volta para a tela.
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   }
 

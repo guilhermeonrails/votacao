@@ -19,39 +19,43 @@
       <p class="muted">Para votar, abra esta página pelo QR code mostrado no telão / pelo organizador.</p>
     </section>
 
-    <section id="vote-card" class="card">
-      <div id="waiting" class="waiting">
-        <div class="mic">🎙️</div>
-        <h2>Aguardando o próximo cantor…</h2>
-        <p class="muted">Deixe esta página aberta. Quando a votação começar, ela aparece aqui sozinha.</p>
-      </div>
-
-      <div id="voting" class="hidden">
-        <p class="label"><span class="rec-dot"></span>Cantando agora · votação aberta</p>
-        <h2 id="singer-name" class="singer-name"></h2>
-
-        <div id="vote-form">
-          <div id="score-value" class="score-display">50</div>
-          <input id="score" type="range" min="0" max="100" step="1" value="50" aria-label="Nota de 0 a 100">
-          <div class="quick">
-            <button class="btn" data-step="-10">−10</button>
-            <button class="btn" data-step="-1">−1</button>
-            <button class="btn" data-step="1">+1</button>
-            <button class="btn" data-step="10">+10</button>
-          </div>
-          <button id="send" class="btn primary big">Confirmar nota</button>
-          <p class="hint">Vote enquanto a pessoa canta. A nota é única e não pode ser alterada depois.</p>
-        </div>
-
-        <div id="vote-done" class="done-box hidden">
-          <p class="muted" style="margin:0">✓ Voto registrado! Sua nota:</p>
-          <strong id="my-score"></strong>
-        </div>
+    <!-- Estado 1: ninguém cantando (faixa compacta, ranking em destaque) -->
+    <section id="waiting" class="card strip">
+      <span class="strip-icon mic">🎙️</span>
+      <div class="strip-text">
+        <strong>Aguardando o próximo cantor…</strong>
+        <small>Deixe a página aberta: a votação aparece aqui sozinha.</small>
       </div>
     </section>
 
-    <section class="card">
-      <h2>🏆 Ranking</h2>
+    <!-- Estado 2: alguém cantando e você ainda não votou (card completo) -->
+    <section id="voting" class="card vote-card hidden">
+      <p class="label"><span class="rec-dot"></span>Cantando agora · votação aberta</p>
+      <h2 id="singer-name" class="singer-name"></h2>
+
+      <div id="score-value" class="score-display">50</div>
+      <input id="score" type="range" min="0" max="100" step="1" value="50" aria-label="Nota de 0 a 100">
+      <div class="quick">
+        <button class="btn" data-step="-10">−10</button>
+        <button class="btn" data-step="-1">−1</button>
+        <button class="btn" data-step="1">+1</button>
+        <button class="btn" data-step="10">+10</button>
+      </div>
+      <button id="send" class="btn primary big">Confirmar nota</button>
+      <p class="hint">Vote enquanto a pessoa canta. A nota é única e não pode ser alterada depois.</p>
+    </section>
+
+    <!-- Estado 3: você já votou (faixa compacta, ranking volta para cima) -->
+    <section id="voted" class="card strip strip-done hidden">
+      <span class="strip-score" id="my-score"></span>
+      <div class="strip-text">
+        <strong>✓ Voto registrado para <span id="voted-name"></span></strong>
+        <small><span class="rec-dot"></span>Ainda cantando — acompanhe o ranking ao vivo 👇</small>
+      </div>
+    </section>
+
+    <section id="ranking-card" class="card">
+      <h2>🏆 Ranking ao vivo</h2>
       <div id="ranking"><p class="muted center">Conectando…</p></div>
     </section>
   </main>
